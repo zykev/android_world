@@ -19,6 +19,7 @@ and manage task execution on AndroidWorld tasks.
 """
 
 import contextlib
+import os
 import typing
 from typing import Any
 
@@ -42,18 +43,46 @@ class StateResponse(pydantic.BaseModel):
 @contextlib.asynccontextmanager
 async def lifespan(fast_api_app: fastapi.FastAPI):
   """Manages the lifecycle of the Android environment and task suite."""
+  # Upstream hard-codes its image's paths (SDK at /opt/android, emulator on the
+  # default console port 5554).  This host runs a native AVD instead
+  # (`emulator -avd Pixel_6_API_33 -grpc 8554`), so every value below is
+  # env-overridable.  The defaults are kept identical to upstream's so this
+  # file stays a strict superset.
+  aw_adb_path = os.environ.get(
+      "ANDROID_WORLD_ADB_PATH", "/opt/android/platform-tools/adb"
+  )
+  aw_console_port = int(os.environ.get("ANDROID_WORLD_CONSOLE_PORT", 5554))
+  aw_grpc_port = int(os.environ.get("ANDROID_WORLD_GRPC_PORT", 8554))
+  # `emulator_setup` installs the open-source APKs (Markor, OsmAnd, Retro, ...)
+  # and grants their runtime permissions.  It must run once per fresh AVD, and
+  # running it again on every boot is what makes the container re-prompt for
+  # permissions on every restart.  Set ANDROID_WORLD_EMULATOR_SETUP=0 for an
+  # already-provisioned native AVD.
+  aw_emulator_setup = os.environ.get("ANDROID_WORLD_EMULATOR_SETUP", "1") == "1"
+  aw_freeze_datetime = (
+      os.environ.get("ANDROID_WORLD_FREEZE_DATETIME", "1") == "1"
+  )
   fast_api_app.state.app_android_env = env_launcher.load_and_setup_env(
-      console_port=5554,
-      emulator_setup=True,
-      freeze_datetime=True,
-      adb_path="/opt/android/platform-tools/adb",
+      console_port=aw_console_port,
+      emulator_setup=aw_emulator_setup,
+      freeze_datetime=aw_freeze_datetime,
+      adb_path=aw_adb_path,
+      grpc_port=aw_grpc_port,
   )
   task_registry = aw_registry_module.TaskRegistry()
   aw_registry = task_registry.get_registry(task_registry.ANDROID_WORLD_FAMILY)
+  # Upstream `run.py` defaults are `--n_task_combinations=1` and
+  # `--task_random_seed=30`, and `suite_utils.create_suite` derives each
+  # instance seed from `sha256(f'{seed}_{name}_{i}')`, i.e. independently of
+  # n_task_combinations.  So instance 0 of every task type is bit-identical to
+  # the official run only when the seed is 30; with any other seed the task
+  # *parameters* (phone numbers, calendar events, file names, amounts, ...)
+  # change for 94 of the 116 task types.  Override with AW_SUITE_SEED /
+  # AW_SUITE_N (e.g. AW_SUITE_SEED=42 to reproduce the pre-2026-12 archive).
   initial_suite = suite_utils.create_suite(
       task_registry=aw_registry,
-      n_task_combinations=2,
-      seed=42,  # Optional: for reproducibility
+      n_task_combinations=int(os.environ.get("AW_SUITE_N", 1)),
+      seed=int(os.environ.get("AW_SUITE_SEED", 30)),
   )
   fast_api_app.state.suite = initial_suite
   fast_api_app.state.task_registry = task_registry
@@ -130,8 +159,8 @@ async def suite_task_length(task_type: str, app_suite: AndroidSuite):
 @suite_router.get("/reinitialize")
 def reinitialize_suite(
     request: fastapi.Request,
-    n_task_combinations: int = 2,  # Default from initial lifespan setup
-    seed: int = 42,  # Default from initial lifespan setup
+    n_task_combinations: int = 1,  # Upstream run.py default
+    seed: int = 30,  # Upstream --task_random_seed default
     task_family: str = "android_world",
 ):
   """Re-initializes the task suite with new parameters."""

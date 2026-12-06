@@ -1,5 +1,5 @@
-# Pyproject used for the docker implementation of the Android World Environment
-# only. The non-docker implementation uses a requirements.txt file.
+# Packaging metadata for the Android World environment.  The project runs from
+# the source tree against a native AVD (see README).
 
 [build-system]
 requires = ["setuptools>=61.0", "grpcio-tools==1.71.0"]

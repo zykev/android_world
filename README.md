@@ -27,7 +27,6 @@ Key features of AndroidWorld include:
 * 📝 **116 diverse tasks** across 20 real-world apps
 * 🎲 **Dynamic task instantiation** for millions of unique variations
 * 🏆 **Durable reward signals** for reliable evaluation
-* 🐳 **Experimental Docker Support** for simplified setup and consistent environments (as of 06/02/2025)
 * 🌐 **Open environment** with access to millions of Android apps and websites
 * 💾 **Lightweight footprint** (2 GB memory, 8 GB disk)
 * 🔧 **Extensible design** to easily add new tasks and benchmarks
@@ -103,42 +102,6 @@ to try open-source apps, i.e. not included with Android OS, please run
 `--perform_emulator_setup` in the script below.*
 
 **Note on Model Cost:** The `minimal_task_runner.py` script uses a legacy model `gpt-4-turbo-2024-04-09` by default. This model can be expensive. For serious usage, you can switch to a more cost-effective model, by modifying the `model_name` in the script.
-
-## Docker Support (Experimental)
-
-AndroidWorld now offers Docker support. This allows you to run the Android
-environment and server within a Docker container, which can simplify setup and
-ensure a consistent environment.
-
-**Note:** This feature is experimental and has not been extensively tested.
-
-1.  **Build the Docker image:**
-
-    Navigate to the root directory of the `android_world` repository and run:
-    ```bash
-    docker build -t android_world:latest .
-    ```
-
-2.  **Run the Docker container:**
-    ```bash
-    docker run --privileged -p 5000:5000 -it android_world:latest
-    ```
-    This will start the Android emulator and the FastAPI server inside the
-    container. The server will be accessible on `http://localhost:5000`.
-
-3.  **Interact with the environment:**
-    You can see the `scripts/run_suite_on_docker.py` script as an example client
-    to interact with the Android environment server running in Docker.
-
-### Note for Apple Silicon users
-
-There are known [issues](https://github.com/amrsa1/Android-Emulator-image/issues/10) with installing the required package `emulator` on ARM chips (Apple Silicon). To get around this, if building images locally, you should build images for the AMD64/x86_64 instruction set, by running:
-```bash
-docker buildx build --platform linux/amd64 -t android-emulator:latest .
-```
-
-Note, running in a Docker container like this, on an Apple Silicon device will run quite slowly compared to running the Android
-Device and Emulator natively (because you end up running an Android Emulator inside a Linux Emulator...).
 
 ## Run the benchmark
 
